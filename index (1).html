@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SOP Forge — AI Statement of Purpose Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root {
+    --bg:#0d0e11;--surface:#15171c;--card:#1c1f27;--border:#2a2d38;
+    --accent:#e8c877;--accent2:#7b8cde;--text:#e8e9f0;--muted:#7a7e96;
+    --success:#6fcf97;--error:#eb5757;--radius:12px;
+    --transition:0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden}
+  body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0}
+
+  header{position:sticky;top:0;z-index:100;background:rgba(13,14,17,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:64px}
+  .logo{display:flex;align-items:center;gap:10px;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;color:var(--accent)}
+  .logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+  .header-right{display:flex;align-items:center;gap:10px}
+  .header-badge{background:rgba(232,200,119,.1);border:1px solid rgba(232,200,119,.3);color:var(--accent);font-size:.72rem;font-weight:600;letter-spacing:.1em;padding:4px 10px;border-radius:100px;text-transform:uppercase}
+  .resume-ok-badge{background:rgba(111,207,151,.1);border:1px solid rgba(111,207,151,.3);color:var(--success);font-size:.72rem;font-weight:600;padding:4px 10px;border-radius:100px;display:none;align-items:center;gap:5px}
+  .resume-ok-badge.show{display:flex}
+
+  .hero{text-align:center;padding:3.5rem 2rem 2.5rem;position:relative;z-index:1}
+  .hero-eyebrow{font-family:'DM Mono',monospace;font-size:.78rem;letter-spacing:.15em;color:var(--accent2);text-transform:uppercase;margin-bottom:1rem}
+  .hero h1{font-family:'Playfair Display',serif;font-size:clamp(1.9rem,5vw,3.2rem);font-weight:700;line-height:1.15;margin-bottom:1rem}
+  .hero h1 em{font-style:italic;color:var(--accent)}
+  .hero p{color:var(--muted);font-size:1rem;max-width:530px;margin:0 auto 2rem;line-height:1.7}
+
+  .steps-bar{display:flex;justify-content:center;max-width:760px;margin:0 auto;position:relative}
+  .steps-bar::before{content:'';position:absolute;top:17px;left:8%;right:8%;height:1px;background:var(--border)}
+  .step-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1}
+  .step-dot{width:34px;height:34px;border-radius:50%;background:var(--card);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:600;color:var(--muted);transition:var(--transition)}
+  .step-item.active .step-dot{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+  .step-item.done .step-dot{background:var(--success);border-color:var(--success);color:var(--bg)}
+  .step-label{font-size:.7rem;color:var(--muted);font-weight:500;text-align:center}
+  .step-item.active .step-label{color:var(--accent)}
+  .step-item.done .step-label{color:var(--success)}
+
+  .container{max-width:900px;margin:0 auto;padding:0 1.5rem 4rem;position:relative;z-index:1}
+
+  /* ── RESUME DROP ZONE ── */
+  .resume-zone{background:var(--card);border:2px dashed var(--accent2);border-radius:var(--radius);padding:1.75rem 1.5rem;margin-bottom:1.5rem;cursor:pointer;transition:var(--transition)}
+  .resume-zone:hover,.resume-zone.dragover{border-color:var(--accent);background:rgba(232,200,119,.04)}
+  .resume-zone.parsed{border-style:solid;border-color:var(--success);background:rgba(111,207,151,.04);cursor:default}
+  .rz-top{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap}
+  .rz-icon{font-size:2.4rem;flex-shrink:0}
+  .rz-text h3{font-size:1rem;font-weight:700;color:var(--text);margin-bottom:4px}
+  .rz-text p{font-size:.82rem;color:var(--muted);line-height:1.5}
+  .rz-text .fmt{font-family:'DM Mono',monospace;font-size:.74rem;color:var(--accent2);margin-top:4px}
+  .rz-btn{margin-left:auto;flex-shrink:0;padding:10px 20px;border-radius:8px;background:rgba(123,140,222,.15);border:1px solid var(--accent2);color:var(--accent2);font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;transition:var(--transition);white-space:nowrap}
+  .rz-btn:hover{background:rgba(123,140,222,.28)}
+  #resumeInput{display:none}
+
+  .parse-bar-wrap{display:none;margin-top:1rem;background:var(--surface);border-radius:8px;padding:.9rem 1rem}
+  .parse-bar-wrap.on{display:block}
+  .parse-status{font-size:.78rem;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:8px}
+  .pbar{height:3px;background:var(--border);border-radius:100px;overflow:hidden}
+  .pfill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:100px;animation:pp 1.5s ease infinite;width:55%}
+  @keyframes pp{0%{transform:translateX(-120%)}100%{transform:translateX(280%)}}
+
+  .parsed-result{display:none;margin-top:1rem;background:rgba(111,207,151,.05);border:1px solid rgba(111,207,151,.2);border-radius:8px;padding:1rem}
+  .parsed-result.on{display:block}
+  .pr-title{font-size:.76rem;font-weight:700;color:var(--success);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.7rem}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:rgba(111,207,151,.1);border:1px solid rgba(111,207,151,.2);border-radius:6px;padding:4px 10px;font-size:.75rem;color:var(--success);font-weight:500}
+  .clear-btn{margin-top:10px;background:transparent;border:1px solid var(--border);color:var(--muted);font-size:.74rem;border-radius:6px;padding:5px 12px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:var(--transition)}
+  .clear-btn:hover{border-color:var(--error);color:var(--error)}
+
+  /* ── API KEY ── */
+  .api-section{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem 1.5rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  .api-label{font-size:.82rem;font-weight:600;color:var(--muted);white-space:nowrap}
+  .api-input{flex:1;min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:'DM Mono',monospace;font-size:.82rem;outline:none;transition:var(--transition)}
+  .api-input:focus{border-color:var(--accent2)}
+  .api-info{font-size:.75rem;color:var(--muted);line-height:1.5}
+  .api-info a{color:var(--accent);text-decoration:none}
+  .api-info a:hover{text-decoration:underline}
+
+  /* ── FORM CARDS ── */
+  .form-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:1.5rem}
+  .fch{padding:1.1rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+  .snum{width:26px;height:26px;border-radius:6px;background:rgba(232,200,119,.15);color:var(--accent);font-size:.78rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .fch h3{font-size:.92rem;font-weight:600;color:var(--text)}
+  .fch .hint{margin-left:auto;font-size:.75rem;color:var(--muted)}
+  .autotag{margin-left:8px;background:rgba(111,207,151,.15);border:1px solid rgba(111,207,151,.3);color:var(--success);font-size:.63rem;font-weight:700;padding:2px 7px;border-radius:4px;text-transform:uppercase;letter-spacing:.05em;vertical-align:middle;display:none}
+  .autotag.on{display:inline}
+
+  .fb{padding:1.5rem}
+  .fr{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  .fr3{grid-template-columns:1fr 1fr 1fr}
+  @media(max-width:640px){.fr,.fr3{grid-template-columns:1fr}}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:1rem}
+  .field:last-child{margin-bottom:0}
+  label{font-size:.78rem;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+  label .req{color:var(--accent);margin-left:3px}
+
+  input[type=text],input[type=password],select,textarea{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 13px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.92rem;outline:none;transition:var(--transition);width:100%}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(123,140,222,.12)}
+  input::placeholder,textarea::placeholder{color:var(--muted);opacity:.6}
+  .field.af input,.field.af textarea{border-color:rgba(111,207,151,.4);background:rgba(111,207,151,.04)}
+  select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a7e96' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+  textarea{resize:vertical;min-height:90px;line-height:1.6}
+  .cc{font-size:.72rem;color:var(--muted);text-align:right}
+
+  .wcg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .wco{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;cursor:pointer;transition:var(--transition)}
+  .wco:hover{border-color:var(--accent2)}
+  .wco.sel{border-color:var(--accent);background:rgba(232,200,119,.08)}
+  .wco input{display:none}
+  .wcl{font-size:.82rem;font-weight:600;color:var(--text)}
+  .wcs{font-size:.72rem;color:var(--muted);margin-top:2px}
+
+  .tones{display:flex;flex-wrap:wrap;gap:8px}
+  .tp{padding:6px 14px;border-radius:100px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:.82rem;font-weight:500;color:var(--muted);transition:var(--transition)}
+  .tp:hover{border-color:var(--accent2);color:var(--text)}
+  .tp.sel{border-color:var(--accent);background:rgba(232,200,119,.1);color:var(--accent)}
+
+  .gen-btn{width:100%;padding:16px;background:linear-gradient(135deg,var(--accent),#c9a84c);color:var(--bg);border:none;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:1rem;font-weight:700;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:var(--transition);overflow:hidden;position:relative}
+  .gen-btn::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,0);transition:var(--transition)}
+  .gen-btn:hover::after{background:rgba(255,255,255,.08)}
+  .gen-btn:disabled{opacity:.5;cursor:not-allowed}
+
+  #output-section{display:none;animation:fu .5s ease forwards}
+  @keyframes fu{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+  .out-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:1rem}
+  .out-title{font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;color:var(--text)}
+  .out-acts{display:flex;gap:8px;flex-wrap:wrap}
+  .bsm{padding:8px 16px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:600;cursor:pointer;transition:var(--transition);border:1px solid var(--border);background:var(--card);color:var(--text);display:flex;align-items:center;gap:6px}
+  .bsm:hover{border-color:var(--accent2);background:var(--surface)}
+  .bsm.pri{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  .bsm.pri:hover{background:#c9a84c}
+  .sop-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+  .otabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface)}
+  .tbtn{padding:12px 20px;background:transparent;border:none;font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:var(--transition)}
+  .tbtn.on{color:var(--accent);border-bottom-color:var(--accent)}
+  .tbtn:hover:not(.on){color:var(--text)}
+  .tpane{display:none}
+  .tpane.on{display:block}
+  #sop-rendered{padding:2rem 2.5rem;line-height:1.9;font-size:.97rem;color:var(--text);min-height:300px}
+  #sop-rendered p{margin-bottom:.9rem}
+  #sop-raw{padding:1.5rem;font-family:'DM Mono',monospace;font-size:.82rem;color:var(--text);background:var(--surface);white-space:pre-wrap;word-break:break-word;min-height:300px;width:100%;border:none;outline:none;resize:vertical}
+  #sop-analysis{padding:1.5rem}
+  .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+  @media(max-width:540px){.mgrid{grid-template-columns:1fr 1fr}}
+  .mcard{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center}
+  .mval{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;color:var(--accent)}
+  .mlbl{font-size:.74rem;color:var(--muted);margin-top:4px;font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+  .schecks{margin-top:1.5rem}
+  .schecks h4{font-size:.8rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.75rem}
+  .citem{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.86rem;color:var(--text)}
+
+  .lwrap{display:none;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:3rem;text-align:center;margin-bottom:1.5rem}
+  .lwrap.on{display:block}
+  .lbar{width:100%;height:3px;background:var(--border);border-radius:100px;overflow:hidden;margin:1.5rem 0}
+  .lfill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:100px;animation:la 2.5s ease infinite;width:40%}
+  @keyframes la{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+  .lmsg{color:var(--muted);font-size:.9rem}
+  .lstatus{font-family:'DM Mono',monospace;font-size:.78rem;color:var(--accent2);margin-top:.5rem}
+
+  .err{display:none;background:rgba(235,87,87,.08);border:1px solid rgba(235,87,87,.3);border-radius:var(--radius);padding:1rem 1.25rem;color:var(--error);font-size:.87rem;margin-bottom:1rem}
+  .err.on{display:block}
+
+  .wcbadge{display:inline-flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;font-size:.74rem;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:3px 8px}
+  .wcbadge .dot{width:6px;height:6px;border-radius:50%;background:var(--success)}
+  hr.div{border:none;height:1px;background:var(--border);margin:1.5rem 0}
+
+  .tips{margin-top:2rem;background:rgba(123,140,222,.06);border:1px solid rgba(123,140,222,.2);border-radius:var(--radius);padding:1.25rem 1.5rem}
+  .tips-hdr{font-size:.8rem;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.8rem}
+  .tip{display:flex;gap:8px;font-size:.82rem;color:var(--muted);margin-bottom:.6rem;line-height:1.6}
+  .tb{color:var(--accent2);flex-shrink:0}
+
+  .toast{position:fixed;bottom:2rem;right:2rem;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 18px;font-size:.85rem;color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,.4);z-index:9999;transform:translateY(100px);opacity:0;transition:var(--transition)}
+  .toast.show{transform:translateY(0);opacity:1}
+  footer{text-align:center;padding:2rem;border-top:1px solid var(--border);font-size:.78rem;color:var(--muted);position:relative;z-index:1}
+  footer a{color:var(--accent2);text-decoration:none}
+  ::-webkit-scrollbar{width:6px}
+  ::-webkit-scrollbar-track{background:var(--bg)}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-icon">✍</div>SOP Forge</div>
+  <div class="header-right">
+    <div class="resume-ok-badge" id="resumeOkBadge">✓ Resume Loaded</div>
+    <div class="header-badge">AI Powered · Free</div>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="hero-eyebrow">✦ Statement of Purpose Generator ✦</div>
+  <h1>Craft Your <em>Perfect</em> SOP<br>in Minutes</h1>
+  <p>Upload your resume — AI reads it and fills the form automatically. Then generate a tailored 800–1200 word SOP for your dream university.</p>
+  <div class="steps-bar">
+    <div class="step-item active" data-step="0"><div class="step-dot">📄</div><div class="step-label">Resume</div></div>
+    <div class="step-item" data-step="1"><div class="step-dot">1</div><div class="step-label">Personal</div></div>
+    <div class="step-item" data-step="2"><div class="step-dot">2</div><div class="step-label">Academic</div></div>
+    <div class="step-item" data-step="3"><div class="step-dot">3</div><div class="step-label">Program</div></div>
+    <div class="step-item" data-step="4"><div class="step-dot">4</div><div class="step-label">Goals</div></div>
+    <div class="step-item" data-step="5"><div class="step-dot">✓</div><div class="step-label">Generate</div></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- RESUME DROP ZONE -->
+  <div class="resume-zone" id="rzone" onclick="document.getElementById('resumeInput').click()">
+    <div class="rz-top">
+      <div class="rz-icon">📋</div>
+      <div class="rz-text">
+        <h3>Upload Resume → Auto-Fill the Form Instantly</h3>
+        <p>AI reads your resume and fills in your name, education, experience, skills and more — saves 5+ minutes of typing!</p>
+        <div class="fmt">PDF · TXT · DOC · DOCX</div>
+      </div>
+      <button class="rz-btn" onclick="event.stopPropagation();document.getElementById('resumeInput').click()">↑ Choose File</button>
+    </div>
+    <div class="parse-bar-wrap" id="pbarWrap">
+      <div class="parse-status" id="pbarStatus">Reading resume...</div>
+      <div class="pbar"><div class="pfill"></div></div>
+    </div>
+    <div class="parsed-result" id="parsedResult">
+      <div class="pr-title">✓ Auto-filled from your resume</div>
+      <div class="chips" id="parsedChips"></div>
+      <button class="clear-btn" onclick="event.stopPropagation();clearResume()">✕ Clear & reset fields</button>
+    </div>
+    <input type="file" id="resumeInput" accept=".pdf,.txt,.doc,.docx"/>
+  </div>
+
+  <!-- API KEY -->
+  <div class="api-section">
+    <div class="api-label">🔑 Groq API Key</div>
+    <input type="password" class="api-input" id="apiKey" placeholder="gsk_xxxxxxxxxxxxxxxx" autocomplete="off"/>
+    <div class="api-info">Free key → <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a> · 14,400 req/day · Stays in your browser</div>
+  </div>
+
+  <!-- SECTION 1 -->
+  <div class="form-card">
+    <div class="fch"><div class="snum">1</div><h3>Personal Information <span class="autotag" id="at1">Auto-filled</span></h3><span class="hint">About you</span></div>
+    <div class="fb">
+      <div class="fr">
+        <div class="field" id="fw-fullName"><label>Full Name <span class="req">*</span></label><input type="text" id="fullName" placeholder="e.g. Priya Sharma"/></div>
+        <div class="field" id="fw-nationality"><label>Nationality</label><input type="text" id="nationality" placeholder="e.g. Indian"/></div>
+      </div>
+      <div class="field">
+        <label>Personal Hook / Anecdote <span class="req">*</span></label>
+        <textarea id="anecdote" placeholder="Share a brief story that sparked your passion for this field. e.g. 'When I was 16, I watched my grandfather struggle to access healthcare in rural India...'"></textarea>
+        <div class="cc" id="acc">0 / 500</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2 -->
+  <div class="form-card">
+    <div class="fch"><div class="snum">2</div><h3>Academic & Professional Background <span class="autotag" id="at2">Auto-filled</span></h3><span class="hint">Your credentials</span></div>
+    <div class="fb">
+      <div class="fr">
+        <div class="field" id="fw-bachelors"><label>Bachelor's Degree <span class="req">*</span></label><input type="text" id="bachelors" placeholder="e.g. B.Tech Computer Science"/></div>
+        <div class="field" id="fw-undergraduateUniv"><label>University / College <span class="req">*</span></label><input type="text" id="undergraduateUniv" placeholder="e.g. IIT Hyderabad"/></div>
+      </div>
+      <div class="fr fr3">
+        <div class="field" id="fw-gpa"><label>GPA / CGPA</label><input type="text" id="gpa" placeholder="e.g. 8.7/10"/></div>
+        <div class="field" id="fw-gradYear"><label>Graduation Year</label><input type="text" id="gradYear" placeholder="e.g. 2024"/></div>
+        <div class="field" id="fw-testScores"><label>Test Scores</label><input type="text" id="testScores" placeholder="e.g. GRE 320, IELTS 7.5"/></div>
+      </div>
+      <div class="field" id="fw-achievements"><label>Key Achievements & Projects</label><textarea id="achievements" placeholder="Notable projects, research, publications, awards..."></textarea></div>
+      <div class="field" id="fw-workExp"><label>Work / Internship Experience</label><textarea id="workExp" placeholder="Company, role, duration, and what you built/achieved..."></textarea></div>
+      <div class="field" id="fw-skills"><label>Skills & Expertise</label><input type="text" id="skills" placeholder="e.g. Python, Machine Learning, SQL, TensorFlow, Research Methods"/></div>
+    </div>
+  </div>
+
+  <!-- SECTION 3 -->
+  <div class="form-card">
+    <div class="fch"><div class="snum">3</div><h3>Target Program & University</h3><span class="hint">Where you're applying</span></div>
+    <div class="fb">
+      <div class="fr">
+        <div class="field"><label>Target University <span class="req">*</span></label><input type="text" id="targetUniv" placeholder="e.g. University of Toronto"/></div>
+        <div class="field"><label>Program / Course <span class="req">*</span></label><input type="text" id="program" placeholder="e.g. MSc Artificial Intelligence"/></div>
+      </div>
+      <div class="fr">
+        <div class="field"><label>Country <span class="req">*</span></label>
+          <select id="country">
+            <option value="">Select destination</option>
+            <option>USA</option><option>UK</option><option>Canada</option><option>Australia</option>
+            <option>Germany</option><option>France</option><option>Netherlands</option>
+            <option>Singapore</option><option>Ireland</option><option>New Zealand</option>
+            <option>Japan</option><option>Sweden</option><option>Other</option>
+          </select>
+        </div>
+        <div class="field"><label>Duration</label>
+          <select id="duration">
+            <option value="">Select</option>
+            <option>1 Year</option><option>1.5 Years</option><option>2 Years</option>
+            <option>3 Years (PhD)</option><option>4+ Years (PhD)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Why THIS University? <span class="req">*</span></label><textarea id="whyUniv" placeholder="Name specific professors, labs, research groups, curriculum modules, or unique opportunities at this university..."></textarea></div>
+      <div class="field"><label>Why Study Abroad in This Country?</label><textarea id="whyCountry" style="min-height:70px" placeholder="Ecosystem, research culture, career prospects, innovation hub..."></textarea></div>
+    </div>
+  </div>
+
+  <!-- SECTION 4 -->
+  <div class="form-card">
+    <div class="fch"><div class="snum">4</div><h3>Career Goals <span class="autotag" id="at4">Auto-filled</span></h3><span class="hint">Your vision</span></div>
+    <div class="fb">
+      <div class="fr">
+        <div class="field" id="fw-shortGoal"><label>Short-Term Goal (2–3 yrs) <span class="req">*</span></label><input type="text" id="shortGoal" placeholder="e.g. AI Research Engineer at a top tech company"/></div>
+        <div class="field" id="fw-longGoal"><label>Long-Term Goal (5–10 yrs) <span class="req">*</span></label><input type="text" id="longGoal" placeholder="e.g. Found an AI startup solving agricultural challenges"/></div>
+      </div>
+      <div class="field" id="fw-extras"><label>Extracurriculars / Leadership</label><input type="text" id="extras" placeholder="e.g. Founded coding club (200 members), NSS volunteer, Hackathon winner"/></div>
+    </div>
+  </div>
+
+  <!-- SECTION 5 -->
+  <div class="form-card">
+    <div class="fch"><div class="snum">5</div><h3>Style & Output</h3><span class="hint">Customize</span></div>
+    <div class="fb">
+      <div class="field" style="margin-bottom:1.25rem">
+        <label>Target Word Count</label>
+        <div class="wcg">
+          <label class="wco sel"><input type="radio" name="wc" value="800" checked/><div class="wcl">~800</div><div class="wcs">Concise</div></label>
+          <label class="wco"><input type="radio" name="wc" value="1000"/><div class="wcl">~1000</div><div class="wcs">Balanced ★</div></label>
+          <label class="wco"><input type="radio" name="wc" value="1200"/><div class="wcl">~1200</div><div class="wcs">Detailed</div></label>
+        </div>
+      </div>
+      <div class="field">
+        <label>Writing Tone</label>
+        <div class="tones">
+          <div class="tp sel" data-t="Professional & Confident">Professional</div>
+          <div class="tp" data-t="Warm & Personal">Warm & Personal</div>
+          <div class="tp" data-t="Academic & Research-focused">Academic</div>
+          <div class="tp" data-t="Ambitious & Visionary">Ambitious</div>
+          <div class="tp" data-t="Storytelling & Narrative">Storytelling</div>
+          <div class="tp" data-t="Humble & Reflective">Humble</div>
+        </div>
+      </div>
+      <hr class="div"/>
+      <div class="field" style="margin-bottom:0">
+        <label>Additional Instructions (Optional)</label>
+        <textarea id="extraInst" style="min-height:65px" placeholder="e.g. 'Emphasize leadership skills', 'Include my research gap year', 'Avoid mentioning grades'..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="err" id="errBox"></div>
+
+  <button class="gen-btn" id="genBtn" onclick="generateSOP()">
+    <span>✦</span> Generate My SOP <span>✦</span>
+  </button>
+
+  <div class="lwrap" id="lwrap">
+    <div style="font-size:2rem;margin-bottom:.5rem">📝</div>
+    <div class="lmsg">Writing your Statement of Purpose...</div>
+    <div class="lbar"><div class="lfill"></div></div>
+    <div class="lstatus" id="lstatus">Analyzing your profile...</div>
+  </div>
+
+  <div id="output-section">
+    <div class="out-hdr">
+      <div>
+        <div class="out-title">Your Statement of Purpose</div>
+        <div style="margin-top:4px;display:flex;gap:8px;align-items:center">
+          <div class="wcbadge"><div class="dot"></div><span id="lwc">0</span> words</div>
+          <div style="font-size:.74rem;color:var(--muted)" id="tinfo"></div>
+        </div>
+      </div>
+      <div class="out-acts">
+        <button class="bsm" onclick="generateSOP()">↺ Regenerate</button>
+        <button class="bsm" onclick="copySOP()">⎘ Copy</button>
+        <button class="bsm pri" onclick="downloadSOP()">↓ Download .txt</button>
+      </div>
+    </div>
+    <div class="sop-card">
+      <div class="otabs">
+        <button class="tbtn on" onclick="switchTab(0)">📄 Preview</button>
+        <button class="tbtn" onclick="switchTab(1)">🖊 Edit</button>
+        <button class="tbtn" onclick="switchTab(2)">📊 Analysis</button>
+      </div>
+      <div class="tpane on" id="tp0"><div id="sop-rendered"></div></div>
+      <div class="tpane" id="tp1"><textarea id="sop-raw" oninput="wcUpdate(this.value)"></textarea></div>
+      <div class="tpane" id="tp2"><div id="sop-analysis"><div class="mgrid" id="mgrid"></div><div class="schecks" id="schecks"></div></div></div>
+    </div>
+    <div class="tips">
+      <div class="tips-hdr">💡 Tips & Next Steps</div>
+      <div class="tip"><span class="tb">→</span>Customize each SOP per university — never send the same one to multiple schools</div>
+      <div class="tip"><span class="tb">→</span>Read it aloud to check it sounds like your natural voice</div>
+      <div class="tip"><span class="tb">→</span>Have a professor or mentor proofread before submission</div>
+      <div class="tip"><span class="tb">→</span>Use the Edit tab to personalize further — especially the anecdote</div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Built with ❤️ using <strong>Groq AI (Llama 3)</strong> · Deployed free on <a href="https://pages.github.com" target="_blank">GitHub Pages</a><br/><br/>
+  <small>Your resume and data never leave your browser. API calls go directly to Groq.</small>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let tone='Professional & Confident', wc='800', currentSOP='';
+
+// tone pills
+document.querySelectorAll('.tp').forEach(p=>{
+  p.onclick=()=>{document.querySelectorAll('.tp').forEach(x=>x.classList.remove('sel'));p.classList.add('sel');tone=p.dataset.t};
+});
+// word count
+document.querySelectorAll('.wco').forEach(o=>{
+  o.onclick=()=>{document.querySelectorAll('.wco').forEach(x=>x.classList.remove('sel'));o.classList.add('sel');wc=o.querySelector('input').value};
+});
+// anecdote counter
+document.getElementById('anecdote').oninput=function(){document.getElementById('acc').textContent=`${this.value.length} / 500`};
+
+// ── DRAG & DROP ──
+const rzone=document.getElementById('rzone');
+rzone.addEventListener('dragover',e=>{e.preventDefault();rzone.classList.add('dragover')});
+rzone.addEventListener('dragleave',()=>rzone.classList.remove('dragover'));
+rzone.addEventListener('drop',e=>{e.preventDefault();rzone.classList.remove('dragover');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0])});
+document.getElementById('resumeInput').onchange=function(){if(this.files[0])handleFile(this.files[0])};
+
+async function handleFile(file){
+  const apiKey=document.getElementById('apiKey').value.trim();
+  if(!apiKey){toast('⚠️ Enter your Groq API key first!');return}
+  if(!file.name.match(/\.(pdf|txt|doc|docx)$/i)){toast('⚠️ Please upload PDF, TXT, DOC or DOCX');return}
+
+  // show progress
+  show('pbarWrap');hide('parsedResult');
+  rzone.classList.remove('parsed');
+  pStatus('Reading your resume...');
+
+  try{
+    let text='';
+    if(file.name.endsWith('.pdf')){
+      text=await readPDF(file);
+    } else {
+      text=await readText(file);
+    }
+    if(!text||text.trim().length<40) throw new Error('Could not extract text. Try saving your resume as a .txt file.');
+
+    pStatus('AI is extracting your details...');
+    const parsed=await parseWithAI(text,apiKey);
+    fillForm(parsed);
+    showChips(parsed);
+    rzone.classList.add('parsed');
+    rzone.style.cursor='default';
+    document.getElementById('resumeOkBadge').classList.add('show');
+    stepDone(0);
+    toast('✅ Resume parsed! Form auto-filled successfully.');
+  }catch(e){
+    toast('⚠️ '+e.message);
+  }finally{
+    hide('pbarWrap');
+  }
+}
+
+async function readPDF(file){
+  pStatus('Extracting text from PDF...');
+  const ab=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:ab}).promise;
+  let out='';
+  for(let i=1;i<=pdf.numPages;i++){
+    const pg=await pdf.getPage(i);
+    const ct=await pg.getTextContent();
+    out+=ct.items.map(x=>x.str).join(' ')+'\n';
+  }
+  return out;
+}
+
+function readText(file){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=e=>res(e.target.result);
+    r.onerror=()=>rej(new Error('Could not read file'));
+    r.readAsText(file);
+  });
+}
+
+async function parseWithAI(text,apiKey){
+  const prompt=`You are a resume parser. Extract info from the resume and return ONLY a valid JSON object. Use "" for missing fields.
+
+Keys:
+fullName, nationality, bachelors, undergraduateUniv, gpa, gradYear, testScores,
+achievements (2-4 sentences summary), workExp (2-4 sentences summary), skills (comma-separated),
+extras (clubs/volunteer/leadership), shortGoal (1 sentence inferred), longGoal (1 sentence inferred)
+
+RESUME:
+${text.substring(0,4000)}
+
+Return ONLY the JSON. No markdown. No explanation.`;
+
+  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+    method:'POST',
+    headers:{'Authorization':`Bearer ${apiKey}`,'Content-Type':'application/json'},
+    body:JSON.stringify({model:'llama3-70b-8192',messages:[{role:'user',content:prompt}],max_tokens:1200,temperature:0.15})
+  });
+  if(!r.ok){const e=await r.json();throw new Error(e?.error?.message||'API error')}
+  const d=await r.json();
+  let c=d.choices?.[0]?.message?.content?.trim()||'{}';
+  c=c.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+  try{return JSON.parse(c)}catch{const m=c.match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw new Error('Could not parse response. Please try again.')}
+}
+
+const FIELD_MAP={fullName:'fullName',nationality:'nationality',bachelors:'bachelors',undergraduateUniv:'undergraduateUniv',gpa:'gpa',gradYear:'gradYear',testScores:'testScores',achievements:'achievements',workExp:'workExp',skills:'skills',extras:'extras',shortGoal:'shortGoal',longGoal:'longGoal'};
+
+function fillForm(d){
+  for(const[k,id]of Object.entries(FIELD_MAP)){
+    if(d[k]&&String(d[k]).trim()){
+      const el=document.getElementById(id);
+      if(el){el.value=d[k];const fw=document.getElementById('fw-'+id);if(fw)fw.classList.add('af')}
+    }
+  }
+  if(d.fullName||d.nationality) document.getElementById('at1').classList.add('on');
+  if(d.bachelors||d.workExp||d.skills) document.getElementById('at2').classList.add('on');
+  if(d.shortGoal||d.longGoal) document.getElementById('at4').classList.add('on');
+}
+
+function showChips(d){
+  const chips=[];
+  if(d.fullName) chips.push(`👤 ${d.fullName}`);
+  if(d.bachelors) chips.push(`🎓 ${d.bachelors}`);
+  if(d.undergraduateUniv) chips.push(`🏫 ${d.undergraduateUniv}`);
+  if(d.gpa) chips.push(`📊 GPA: ${d.gpa}`);
+  if(d.gradYear) chips.push(`📅 ${d.gradYear}`);
+  if(d.testScores) chips.push(`📝 ${d.testScores}`);
+  if(d.workExp) chips.push(`💼 Work exp`);
+  if(d.skills) chips.push(`⚙️ Skills`);
+  if(d.achievements) chips.push(`🏆 Achievements`);
+  if(d.extras) chips.push(`🌟 Extracurriculars`);
+  document.getElementById('parsedChips').innerHTML=chips.map(c=>`<div class="chip">${c}</div>`).join('');
+  show('parsedResult');
+}
+
+function clearResume(){
+  rzone.classList.remove('parsed');rzone.style.cursor='pointer';
+  hide('parsedResult');document.getElementById('resumeOkBadge').classList.remove('show');
+  document.getElementById('resumeInput').value='';
+  Object.values(FIELD_MAP).forEach(id=>{
+    const el=document.getElementById(id);if(el)el.value='';
+    const fw=document.getElementById('fw-'+id);if(fw)fw.classList.remove('af');
+  });
+  ['at1','at2','at4'].forEach(id=>document.getElementById(id)?.classList.remove('on'));
+  toast('🗑 Resume cleared');
+}
+
+function pStatus(m){document.getElementById('pbarStatus').textContent=m}
+
+// ── SOP GENERATION ──
+const lmsgs=['Analyzing your profile...','Crafting your introduction...','Highlighting achievements...','Tailoring to your university...','Weaving career goals...','Polishing language...','Almost done...'];
+let lInt;
+function startL(){let i=0;document.getElementById('lstatus').textContent=lmsgs[0];lInt=setInterval(()=>{i=(i+1)%lmsgs.length;document.getElementById('lstatus').textContent=lmsgs[i]},2200)}
+function stopL(){clearInterval(lInt)}
+
+function g(id){return document.getElementById(id)?.value?.trim()||''}
+
+function buildPrompt(){
+  return `You are an expert academic writer specializing in Statements of Purpose for international university admissions. Write a compelling, authentic, tailored SOP.
+
+APPLICANT:
+- Name: ${g('fullName')} | Nationality: ${g('nationality')}
+- Degree: ${g('bachelors')} from ${g('undergraduateUniv')}
+- GPA: ${g('gpa')} | Year: ${g('gradYear')} | Test Scores: ${g('testScores')}
+- Achievements: ${g('achievements')}
+- Work/Internship: ${g('workExp')}
+- Skills: ${g('skills')}
+- Extracurriculars: ${g('extras')}
+
+TARGET:
+- University: ${g('targetUniv')} | Program: ${g('program')} | Country: ${g('country')} | Duration: ${g('duration')}
+- Why this university: ${g('whyUniv')}
+- Why this country: ${g('whyCountry')}
+
+GOALS:
+- Short-term: ${g('shortGoal')}
+- Long-term: ${g('longGoal')}
+
+OPENING HOOK:
+${g('anecdote')}
+
+STYLE: Tone=${tone} | Target=${wc} words (STRICT: ${parseInt(wc)-80}–${parseInt(wc)+80} words)
+Format: Continuous prose paragraphs ONLY. No bullets. No headers. No lists.
+${g('extraInst')?'Extra: '+g('extraInst'):''}
+
+RULES: First person. Genuine not generic. Reference specific university/program. Natural paragraph flow. No placeholders. Start directly with hook. Confident closing. Write ONLY the SOP.`;
+}
+
+function validate(){
+  const req=[{id:'apiKey',l:'Groq API Key'},{id:'fullName',l:'Full Name'},{id:'anecdote',l:'Personal Anecdote'},{id:'bachelors',l:"Bachelor's Degree"},{id:'undergraduateUniv',l:'University'},{id:'targetUniv',l:'Target University'},{id:'program',l:'Program'},{id:'country',l:'Country'},{id:'whyUniv',l:'Why This University'},{id:'shortGoal',l:'Short-term Goal'},{id:'longGoal',l:'Long-term Goal'}];
+  for(const f of req){const el=document.getElementById(f.id);if(!el?.value?.trim())return`Please fill in: "${f.l}"`}
+  return null;
+}
+
+async function generateSOP(){
+  const errBox=document.getElementById('errBox');
+  const genBtn=document.getElementById('genBtn');
+  const err=validate();
+  if(err){errBox.textContent='⚠ '+err;errBox.classList.add('on');errBox.scrollIntoView({behavior:'smooth',block:'center'});return}
+  errBox.classList.remove('on');
+  genBtn.disabled=true;genBtn.textContent='Generating...';
+  document.getElementById('output-section').style.display='none';
+  show('lwrap');startL();
+  try{
+    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{'Authorization':`Bearer ${g('apiKey')}`,'Content-Type':'application/json'},
+      body:JSON.stringify({model:'llama3-70b-8192',messages:[{role:'system',content:'You are an expert SOP writer for university admissions. Authentic, compelling, perfectly tailored. Follow all instructions exactly.'},{role:'user',content:buildPrompt()}],max_tokens:2000,temperature:0.78})
+    });
+    if(!r.ok){const e=await r.json();throw new Error(e?.error?.message||`API Error ${r.status}`)}
+    const d=await r.json();
+    const sop=d.choices?.[0]?.message?.content?.trim();
+    if(!sop)throw new Error('No content returned. Please try again.');
+    currentSOP=sop;showSOP(sop);updateAnalysis(sop);
+  }catch(e){errBox.textContent='⚠ '+e.message;errBox.classList.add('on')}
+  finally{stopL();hide('lwrap');genBtn.disabled=false;genBtn.innerHTML='<span>✦</span> Generate My SOP <span>✦</span>'}
+}
+
+function showSOP(text){
+  document.getElementById('sop-rendered').innerHTML=text.split(/\n\n+/).filter(p=>p.trim()).map(p=>`<p>${p.trim()}</p>`).join('');
+  document.getElementById('sop-raw').value=text;
+  wcUpdate(text);
+  const out=document.getElementById('output-section');out.style.display='block';
+  out.scrollIntoView({behavior:'smooth',block:'start'});
+  switchTab(0);stepDone(5);
+}
+
+function wcUpdate(text){
+  const n=text.trim().split(/\s+/).filter(Boolean).length;
+  document.getElementById('lwc').textContent=n;
+  const t=parseInt(wc);const l=t-100,h=t+100;
+  const s=n<l?`(${l-n} short)`:n>h?`(${n-h} over)`:'(On target ✓)';
+  document.getElementById('tinfo').textContent=`Target ~${t} — ${s}`;
+}
+
+function updateAnalysis(text){
+  const words=text.trim().split(/\s+/).filter(Boolean).length;
+  const sents=text.split(/[.!?]+/).filter(s=>s.trim()).length;
+  const paras=text.split(/\n\n+/).filter(p=>p.trim()).length;
+  document.getElementById('mgrid').innerHTML=`
+    <div class="mcard"><div class="mval">${words}</div><div class="mlbl">Words</div></div>
+    <div class="mcard"><div class="mval">${sents}</div><div class="mlbl">Sentences</div></div>
+    <div class="mcard"><div class="mval">${paras}</div><div class="mlbl">Paragraphs</div></div>
+    <div class="mcard"><div class="mval">${text.length}</div><div class="mlbl">Characters</div></div>
+    <div class="mcard"><div class="mval">${Math.ceil(words/200)}m</div><div class="mlbl">Read Time</div></div>
+    <div class="mcard"><div class="mval">${Math.round(words/sents*10)/10}</div><div class="mlbl">Avg Words/Sent</div></div>`;
+  const lo=text.toLowerCase();
+  const sections=[
+    {l:'Personal Hook / Introduction',k:['grew up','when i','moment','passion','fascinated','inspired']},
+    {l:'Academic Background',k:['degree','university','gpa','cgpa','graduated','studied']},
+    {l:'Work / Research Experience',k:['internship','worked','research','project','developed']},
+    {l:'Why This University',k:['program','faculty','professor','research group','curriculum']},
+    {l:'Short-term Career Goal',k:['upon graduation','after completing','short-term','position','role']},
+    {l:'Long-term Career Goal',k:['long-term','vision','ultimately','future','impact']},
+    {l:'Conclusion',k:['conclude','confident','grateful','honored','excited','look forward']},
+  ];
+  document.getElementById('schecks').innerHTML=`<h4>Section Coverage</h4>${sections.map(s=>`<div class="citem"><span>${s.k.some(k=>lo.includes(k))?'✅':'⚠️'}</span>${s.l}</div>`).join('')}`;
+}
+
+function switchTab(i){
+  document.querySelectorAll('.tbtn').forEach((b,j)=>b.classList.toggle('on',j===i));
+  document.querySelectorAll('.tpane').forEach((p,j)=>p.classList.toggle('on',j===i));
+}
+
+function copySOP(){
+  const t=document.getElementById('sop-raw').value||currentSOP;
+  navigator.clipboard.writeText(t).then(()=>toast('✓ Copied!'));
+}
+
+function downloadSOP(){
+  const t=document.getElementById('sop-raw').value||currentSOP;
+  const n=g('fullName').replace(/\s+/g,'_')||'Applicant';
+  const u=g('targetUniv').replace(/\s+/g,'_')||'University';
+  const blob=new Blob([t],{type:'text/plain'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`SOP_${n}_${u}.txt`;a.click();
+  URL.revokeObjectURL(url);toast('📥 Downloaded!');
+}
+
+function stepDone(active){
+  document.querySelectorAll('.step-item').forEach(item=>{
+    const s=parseInt(item.dataset.step);
+    item.classList.remove('active','done');
+    if(s<active)item.classList.add('done');
+    else if(s===active)item.classList.add('active');
+  });
+}
+
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000)}
+function show(id){document.getElementById(id)?.classList.add('on')}
+function hide(id){document.getElementById(id)?.classList.remove('on')}
+</script>
+</body>
+</html>
